@@ -1,0 +1,12 @@
+node_modules/
+public/app.js
+dist/
+*.log
+.DS_Store
+.claude/
+
+# BGM を作るときの途中のファイル（WAV・試しの書き出し）
+music/out/
+
+# 紹介動画の撮影（コマ・音・書き出した動画）
+video/

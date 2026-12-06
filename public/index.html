@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>夏の3on3 — ミニチュアジオラマ</title>
+<meta name="description" content="夏の屋外3on3バスケットボールを、机の上の小さなジオラマとして描いた鑑賞用の技術デモ。">
+<style>
+  :root { --paper: #efe6d6; --ink: #2b2620; --muted: #7d7266; --accent: #c9772f; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; background: var(--paper); overflow: hidden; }
+  body { font: 14px/1.6 "Hiragino Sans", "Yu Gothic UI", "Meiryo", system-ui, sans-serif; color: var(--ink); }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  body { -webkit-tap-highlight-color: transparent; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 12px; transition: opacity .8s; pointer-events: none; }
+  #loading .ld { display: grid; justify-items: center; gap: 10px; }
+  #loading .ld-title { letter-spacing: .2em; }
+  #loading .ld-track { width: 180px; height: 4px; border-radius: 2px; background: rgba(110, 85, 55, .18); overflow: hidden; }
+  #loading .ld-fill { width: 100%; height: 100%; border-radius: 2px; background: var(--accent); transform: scaleX(0); transform-origin: 0 50%; animation: ld-creep 8s cubic-bezier(.1, .6, .3, 1) forwards; }
+  #loading .ld-step { font-size: 11px; letter-spacing: .08em; opacity: .85; min-height: 1.6em; }
+  /* ファイルを読み込んでいる間（進み具合が測れない）は、ゆっくり少しだけ伸ばす */
+  @keyframes ld-creep { from { transform: scaleX(0); } to { transform: scaleX(.12); } }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="夏の屋外3on3バスケットボールのミニチュアジオラマ。自動で再生される鑑賞用のアニメーションです。"></canvas>
+<div id="loading" role="progressbar" aria-label="ジオラマを組み立てています" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="ld">
+    <div class="ld-title">ジオラマを組み立てています…</div>
+    <div class="ld-track"><div class="ld-fill" id="ld-fill"></div></div>
+    <div class="ld-step" id="ld-step">ファイルを読み込んでいます</div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

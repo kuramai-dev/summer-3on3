@@ -1,0 +1,22 @@
+{
+  "name": "summer-3on3",
+  "version": "1.0.0",
+  "description": "夏の屋外3on3バスケットボール — ミニチュアジオラマの鑑賞用技術デモ",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "check": "tsc --noEmit"
+  },
+  "author": "kuramai",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3"
+  },
+  "private": true
+}
