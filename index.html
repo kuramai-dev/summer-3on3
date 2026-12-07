@@ -20,6 +20,23 @@
   #loading .ld-step { font-size: 11px; letter-spacing: .08em; opacity: .85; min-height: 1.6em; }
   /* ファイルを読み込んでいる間（進み具合が測れない）は、ゆっくり少しだけ伸ばす */
   @keyframes ld-creep { from { transform: scaleX(0); } to { transform: scaleX(.12); } }
+  /* 始める前の画面：音を出して見るか、音なしで見るか（ブラウザは、押す前のページで音を出せないため） */
+  #gate { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; transition: opacity .7s; animation: g-in .6s ease-out; }
+  /* 文字とボタンの後ろにだけ、紙の色をうっすら敷く（背景のジオラマは見せたまま、文字を読みやすく） */
+  #gate .g { border-radius: 28px; background: radial-gradient(closest-side, rgba(239, 230, 214, .92), rgba(239, 230, 214, .78) 60%, rgba(239, 230, 214, 0)); padding: 34px 56px; }
+  @keyframes g-in { from { opacity: 0; } }
+  #gate .g { display: grid; justify-items: center; gap: 14px; padding: 24px; text-align: center; }
+  #gate .g-title { font-size: 20px; letter-spacing: .12em; }
+  #gate .g-sub { font-size: 12px; color: var(--muted); letter-spacing: .06em; margin-top: -6px; }
+  #gate .g-play { margin-top: 10px; padding: 13px 30px; border: 0; border-radius: 999px; background: var(--accent); color: #fffaf2; font: inherit; font-size: 15px; letter-spacing: .08em; cursor: pointer; box-shadow: 0 6px 18px rgba(150, 90, 30, .25); }
+  #gate .g-play:hover { filter: brightness(1.05); }
+  #gate .g-mute { padding: 6px 12px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  #gate button:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  /* 縦長の画面では、ジオラマが真ん中に小さく出るので、文字とボタンは下へ寄せて、ジオラマを隠さない */
+  @media (max-aspect-ratio: 9/10) {
+    #gate { place-items: end center; padding-bottom: max(9vh, env(safe-area-inset-bottom)); }
+    #gate .g { padding: 26px 40px; }
+  }
 </style>
 </head>
 <body>
