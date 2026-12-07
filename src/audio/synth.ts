@@ -183,6 +183,17 @@ function rimBase(c: Ctx, o: AudioNode) {
   thump(c, o, 0, 95, 70, 0.1, 0.35, 0.05);
 }
 
+/** ボールの中の空気の響き「コーン」：直径24cmの球の中の空気の共鳴（約950Hzとその上）。短く消える */
+function ballPing(c: Ctx, o: AudioNode, start: number, peak: number, len = 1) {
+  metal(c, o, start, [945, 1510, 2040], [peak, peak * 0.5, peak * 0.28], [0.055 * len, 0.036 * len, 0.024 * len]);
+}
+
+/** ゴムが弾ける「パシッ」：ごく短い高い音 */
+function rubberSnap(c: Ctx, o: AudioNode, start: number, peak: number, seed: number) {
+  burst(c, o, start, 'highpass', 3800, 0.7, peak, 0.0003, 0.0022, seed, 0.04);
+  burst(c, o, start, 'bandpass', 2100, 1.1, peak * 0.8, 0.0004, 0.0035, seed + 1, 0.05);
+}
+
 /** 揺れながら消える低い音（リングのばねの「ボヨン」） */
 function spring(ctx: Ctx, out: AudioNode, start: number, f: number, wob: number, peak: number, tau: number) {
   const o = ctx.createOscillator();
@@ -270,16 +281,12 @@ export async function synthAll(): Promise<Map<SfxName, AudioBuffer>> {
       burst(c, o, 0, 'bandpass', 1800, 0.9, 0.7, 0.001, 0.013, 14, 0.2);
       thump(c, o, 0, 140, 90, 0.05, 0.4, 0.02);
     })],
-    // 外れたシュートのリング：実物を誇張して、当たる瞬間を厚く大きく。
-    //   金属の響き ＋ 当たる瞬間のボールの「ボッ」と金属の「ガッ」＋ 板の「ドン」と短いガタつき ＋ 短いこだま
-    ['rim', render(1.8, 1, (c, o) => {
-      const d = withEcho(c, o, [[0.1, 0.16]]);
-      rimBase(c, d);
-      burst(c, d, 0, 'bandpass', 2200, 0.9, 0.7, 0.0005, 0.012, 42, 0.1);
-      burst(c, d, 0, 'highpass', 5000, 0.7, 0.25, 0.0005, 0.003, 43, 0.05);
-      thump(c, d, 0, 210, 140, 0.03, 0.55, 0.04);
-      thump(c, d, 0.002, 120, 72, 0.08, 0.45, 0.06);
-      rattle(c, d, 0.006, 0.4, 600, 1.5, 18, 0.18, 0.08, 44);
+    // 外れたシュートのリング：金属の響き ＋ 板の「コン」（rimBase）に、ボールが当たる「パシッ」と
+    //   ボールの中の空気の「コーン」を足す。こだまは付けない（2026-12-07 に5つの案を聞き比べて決めた）
+    ['rim', render(1.6, 1, (c, o) => {
+      rimBase(c, o);
+      rubberSnap(c, o, 0, 0.3, 54);
+      ballPing(c, o, 0.0005, 0.35);
     })],
     // ネットの「シュパッ」
     ['swish', render(0.5, 1, (c, o) => {
@@ -394,5 +401,35 @@ export function stats(buf: AudioBuffer) {
     const d = buf.getChannelData(c);
     for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; sum += d[i] * d[i]; n++; }
   }
-  return { sec: +(buf.duration).toFixed(2), peak: +peak.toFixed(3), rms: +Math.sqrt(sum / n).toFixed(4) };
+  return { sec: +(buf.duration).toFixed(2), peak: +peak.toFixed(3), rms: +Math.sqrt(sum / n).toFixed(4), loud: +loud50(buf).toFixed(1) };
+}
+
+/** 検証用：耳の感じ方に近い大きさ（BS.1770 の K 特性をかけ、50ms ごとの一番大きい所。dB）。
+ *  一瞬の音どうしの聞こえの大きさを比べるのに使う */
+function loud50(buf: AudioBuffer) {
+  const d = buf.getChannelData(0);
+  const y = new Float32Array(d.length);
+  // 高い音を少し持ち上げる段 → ごく低い音を落とす段（48kHz の係数をそのまま使う近似）
+  const st = [
+    { b: [1.53512485958697, -2.69169618940638, 1.19839281085285], a: [-1.69065929318241, 0.73248077421585] },
+    { b: [1, -2, 1], a: [-1.99004745483398, 0.99007225036621] },
+  ];
+  y.set(d);
+  for (const { b, a } of st) {
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i < y.length; i++) {
+      const x = y[i];
+      const v = b[0] * x + b[1] * x1 + b[2] * x2 - a[0] * y1 - a[1] * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = v;
+      y[i] = v;
+    }
+  }
+  const w = Math.round(0.05 * buf.sampleRate), step = Math.round(0.005 * buf.sampleRate);
+  let best = 1e-12;
+  for (let s0 = 0; s0 + w <= y.length; s0 += step) {
+    let e = 0;
+    for (let i = s0; i < s0 + w; i++) e += y[i] * y[i];
+    best = Math.max(best, e / w);
+  }
+  return -0.691 + 10 * Math.log10(best);
 }

@@ -47,7 +47,7 @@ export interface MusicSpec {
 
 /** 種類ごとの音量の基準 */
 const VOL: Record<SfxName, number> = {
-  bounce: 0.55, scuff: 0.2, step: 0.16, catch: 0.4, rim: 0.8, swish: 0.5, slam: 1.15, boing: 0.45, whoosh: 0.35,
+  bounce: 0.55, scuff: 0.2, step: 0.16, catch: 0.4, rim: 0.85, swish: 0.5, slam: 1.15, boing: 0.45, whoosh: 0.35,
   thud: 0.6, clap: 0.6, flip: 0.45, flap: 0.4, ooh: 0.45,
 };
 /** 先読みする秒数 */
@@ -406,7 +406,8 @@ export class Sfx {
   /** 検証用：音ごとの長さ・大きさと、BGM の状態 */
   stats() {
     const out: Record<string, unknown> = {};
-    this.buffers?.forEach((b, k) => { out[k] = stats(b); });
+    // vol：鳴らすときの音量の基準、heard：それをかけた聞こえの大きさ（dB）
+    this.buffers?.forEach((b, k) => { const st = stats(b); out[k] = { ...st, vol: VOL[k], heard: +(st.loud + 20 * Math.log10(VOL[k])).toFixed(1) }; });
     if (this.musicBuf) out.bgm = { ...stats(this.musicBuf), delay: +this.musicDelay.toFixed(4) };
     return out;
   }
