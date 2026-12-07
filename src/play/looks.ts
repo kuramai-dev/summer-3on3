@@ -3,17 +3,14 @@ import { Look } from '../figure/model';
 
 const WHITE = 0xf4f2ec;
 
-// ---------------------------------------------------------------- 主人公チーム（SUN）の色の組
-// 黄・赤・白の 3 通り。操作バーで切り替えられる（得点板のカード・字幕の色の四角も一緒に変わる）。
-// 最初は黄（最初の案。コートの緑・ひまわりなど、全体の色はこれに合わせて決めた）。
+// ---------------------------------------------------------------- 主人公チーム（SUN）のユニフォーム
+// 黄に紺の番号と白い縁（コートの緑・ひまわりなど、全体の色はこの黄に合わせて決めた）。
 
-/** 色の組で変わる所 */
+/** ユニフォームで決まる所 */
 export type KitLook = Required<Pick<Look, 'jersey' | 'shorts' | 'shortsTrim' | 'socks' | 'shoes' | 'sole' | 'shoeAccent'>>
   & Pick<Look, 'headband' | 'wristband' | 'kneeSleeve' | 'kneeSleeveTrim'>;
-export type KitName = 'yellow' | 'red' | 'white';
 export interface Kit {
-  label: string;
-  /** 字幕の色の四角・切り替えボタンの色 */
+  /** 字幕の色の四角 */
   color: string;
   /** 得点板のカード（地、文字） */
   card: [string, string];
@@ -22,70 +19,34 @@ export interface Kit {
 export const SUN_PLAYERS = ['ace', 'big', 'wing'] as const;
 export type SunPlayer = (typeof SUN_PLAYERS)[number];
 
-// 赤：深めの赤（オレンジのボールと見分けやすいよう、少し青みのあるクリムゾン）に白い番号
-const RED = { base: '#c41f38', trim: '#f6f1e6', numColor: '#f6f1e6', outline: '#1d2230', team: 'SUN' };
-const RED_SHORTS = 0xb21b32;
-// 黄：最初の版の色。紺の番号に白い縁
 const YELLOW = { base: '#f2c230', trim: '#1d2230', numColor: '#1d2230', outline: '#fbf6ea', team: 'SUN' };
 const YELLOW_SHORTS = 0x23262d;
-// 白：相手の紺と明るさが真逆で、いちばん見分けやすい。真っ白は日なたで白飛びして服の陰影が消えるので、
-// 少し温かみのある象牙色にして、ふち（袖ぐり・襟・パンツの線）と番号を夕日のオレンジにする
-const IVORY = '#e9e1cf';
-const ORANGE = '#e0661f';
-const WHITE_KIT = { base: IVORY, trim: ORANGE, numColor: ORANGE, outline: '#1d2230', team: 'SUN' };
-const IVORY_N = 0xe9e1cf;
-const ORANGE_N = 0xe0661f;
 
-export const KITS: Record<KitName, Kit> = {
-  yellow: {
-    label: '黄',
-    color: '#f2c230',
-    card: ['#f2c230', '#1d2230'],
-    players: {
-      ace: { jersey: { ...YELLOW, number: '7' }, shorts: YELLOW_SHORTS, shortsTrim: 0xf2c230, socks: WHITE, shoes: 0xd83c2c, sole: WHITE, headband: 0xd83c2c, wristband: WHITE, shoeAccent: WHITE },
-      big: { jersey: { ...YELLOW, number: '23' }, shorts: YELLOW_SHORTS, shortsTrim: 0xf2c230, socks: 0x23262d, shoes: WHITE, sole: 0x23262d, shoeAccent: 0xf2c230 },
-      wing: { jersey: { ...YELLOW, number: '11' }, shorts: YELLOW_SHORTS, shortsTrim: 0xf2c230, socks: WHITE, shoes: 0x2fb3a3, sole: WHITE, wristband: WHITE, shoeAccent: WHITE, kneeSleeve: WHITE, kneeSleeveTrim: 0x1d2230 },
-    },
-  },
-  red: {
-    label: '赤',
-    color: '#c41f38',
-    card: ['#c41f38', '#f6f1e6'],
-    players: {
-      ace: { jersey: { ...RED, number: '7' }, shorts: RED_SHORTS, shortsTrim: WHITE, socks: WHITE, shoes: 0x22252b, sole: WHITE, headband: WHITE, wristband: WHITE, shoeAccent: 0xc41f38 },
-      big: { jersey: { ...RED, number: '23' }, shorts: RED_SHORTS, shortsTrim: WHITE, socks: 0x23262d, shoes: WHITE, sole: 0x23262d, shoeAccent: 0xc41f38 },
-      wing: { jersey: { ...RED, number: '11' }, shorts: RED_SHORTS, shortsTrim: WHITE, socks: WHITE, shoes: 0x2fb3a3, sole: WHITE, wristband: WHITE, shoeAccent: WHITE, kneeSleeve: WHITE, kneeSleeveTrim: 0xc41f38 },
-    },
-  },
-  white: {
-    label: '白',
-    color: IVORY,
-    card: [IVORY, '#c9551a'],
-    players: {
-      ace: { jersey: { ...WHITE_KIT, number: '7' }, shorts: IVORY_N, shortsTrim: ORANGE_N, socks: WHITE, shoes: 0x22252b, sole: WHITE, headband: ORANGE_N, wristband: ORANGE_N, shoeAccent: ORANGE_N },
-      big: { jersey: { ...WHITE_KIT, number: '23' }, shorts: IVORY_N, shortsTrim: ORANGE_N, socks: 0x23262d, shoes: WHITE, sole: 0x23262d, shoeAccent: ORANGE_N },
-      wing: { jersey: { ...WHITE_KIT, number: '11' }, shorts: IVORY_N, shortsTrim: ORANGE_N, socks: WHITE, shoes: 0x2fb3a3, sole: WHITE, wristband: ORANGE_N, shoeAccent: WHITE, kneeSleeve: WHITE, kneeSleeveTrim: ORANGE_N },
-    },
+export const SUN_KIT: Kit = {
+  color: '#f2c230',
+  card: ['#f2c230', '#1d2230'],
+  players: {
+    ace: { jersey: { ...YELLOW, number: '7' }, shorts: YELLOW_SHORTS, shortsTrim: 0xf2c230, socks: WHITE, shoes: 0xd83c2c, sole: WHITE, headband: 0xd83c2c, wristband: WHITE, shoeAccent: WHITE },
+    big: { jersey: { ...YELLOW, number: '23' }, shorts: YELLOW_SHORTS, shortsTrim: 0xf2c230, socks: 0x23262d, shoes: WHITE, sole: 0x23262d, shoeAccent: 0xf2c230 },
+    wing: { jersey: { ...YELLOW, number: '11' }, shorts: YELLOW_SHORTS, shortsTrim: 0xf2c230, socks: WHITE, shoes: 0x2fb3a3, sole: WHITE, wristband: WHITE, shoeAccent: WHITE, kneeSleeve: WHITE, kneeSleeveTrim: 0x1d2230 },
   },
 };
-export const KIT_NAMES = Object.keys(KITS) as KitName[];
-export const DEFAULT_KIT: KitName = 'yellow';
 
 const WAVE = { base: '#22335c', trim: '#f4f0e4', numColor: '#f4f0e4', outline: '#5d95d0', team: 'WAVE' };
 
 export const LOOKS: Record<string, { look: Look; scale: number }> = {
   ace: {
     scale: 1.0,
-    look: { skin: 0x9a6342, hair: 0x15110f, hairStyle: 'short', shirt: 0, ...KITS[DEFAULT_KIT].players.ace },
+    look: { skin: 0x9a6342, hair: 0x15110f, hairStyle: 'short', shirt: 0, ...SUN_KIT.players.ace },
   },
   big: {
     scale: 1.07,
-    look: { skin: 0x5c3a26, hair: 0x120e0c, hairStyle: 'buzz', shirt: 0, build: 1.14, ...KITS[DEFAULT_KIT].players.big },
+    look: { skin: 0x5c3a26, hair: 0x120e0c, hairStyle: 'buzz', shirt: 0, build: 1.14, ...SUN_KIT.players.big },
   },
   wing: {
     scale: 1.02,
     // シューター：シュートを打つ右手首にリストバンド、左膝にサポーター
-    look: { skin: 0xdcae86, hair: 0x2a1c14, hairStyle: 'twists', shirt: 0, wristbandSide: 'right', ...KITS[DEFAULT_KIT].players.wing },
+    look: { skin: 0xdcae86, hair: 0x2a1c14, hairStyle: 'twists', shirt: 0, wristbandSide: 'right', ...SUN_KIT.players.wing },
   },
   d1: {
     scale: 0.99,

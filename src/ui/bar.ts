@@ -21,10 +21,6 @@ export interface BarHost {
   getBlur(): boolean;
   setBlur(on: boolean): void;
   resetView(): void;
-  /** 主人公チームの今の色（名前と色） */
-  getKit(): { label: string; color: string; next: string };
-  /** 次の色の組へ */
-  nextKit(): void;
   /** 効果音があるか・鳴っているか・オンオフ（押した操作の中から呼ぶ） */
   hasSound: boolean;
   getSound(): boolean;
@@ -67,10 +63,6 @@ const CSS = `
 #bar button:focus-visible { outline: 2px solid #c9772f; outline-offset: -2px; }
 #bar button[disabled] { opacity: .32; cursor: default; background: transparent; }
 #bar button.on { color: #a85a1c; }
-#bar .kit .sw {
-  width: 16px; height: 16px; border-radius: 50%; display: block;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 250, 240, .55), 0 0 0 1px rgba(60, 40, 20, .28);
-}
 #bar .help { font: 600 15px/1 Georgia, "Hiragino Mincho ProN", "Yu Mincho", serif; }
 #bar .tl { flex: 1 1 auto; min-width: 60px; height: 36px; position: relative; cursor: pointer; touch-action: none; margin: 0 6px; }
 #bar .track { position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: rgba(110, 85, 55, 0.2); }
@@ -119,8 +111,6 @@ body.idle, body.idle canvas { cursor: none; }
   #bar { height: 50px; border-radius: 25px; gap: 1px; padding: 0 4px; width: calc(100% - 16px); }
   /* 狭い画面では、時刻・区切り・準備中の音を隠して、つまみを広く */
   #bar .time, #bar .sep { display: none; }
-  /* 狭い画面の眺めるモードでは、色の切り替えを隠して時間のつまみを広く（C キーと鑑賞モードでは使える） */
-  #bar.explore .kit { display: none; }
   #bar .seg button { padding: 0 6px; }
   #bar button { min-width: 32px; padding: 0 4px; }
   #bar .tl { margin: 0 6px; min-width: 50px; }
@@ -162,7 +152,6 @@ export function mountBar(host: BarHost) {
     <button class="x-only home" type="button" aria-label="視点を戻す" title="視点を全体に戻す"></button>
     <span class="sep"></span>
     <button class="sound" type="button" aria-pressed="false"></button>
-    <button class="kit" type="button"><span class="sw"></span></button>
     <button class="help" type="button" aria-label="クレジットとライセンス" title="クレジットとライセンス">?</button>`;
   document.body.appendChild(bar);
 
@@ -271,13 +260,6 @@ export function mountBar(host: BarHost) {
   blurBtn.addEventListener('click', () => host.setBlur(!host.getBlur()));
   homeBtn.addEventListener('click', () => host.resetView());
   $<HTMLButtonElement>('.help').addEventListener('click', () => host.openHelp());
-  const kitBtn = $<HTMLButtonElement>('.kit');
-  const kitSw = kitBtn.querySelector('.sw') as HTMLElement;
-  const changeKit = () => {
-    host.nextKit();
-    showToast(`SUNのユニフォーム：${host.getKit().label}`, 1800);
-  };
-  kitBtn.addEventListener('click', changeKit);
   // 効果音のオンオフ（音の再生の許可は、この押した操作の中でしか取れない）
   const toggleSound = () => {
     if (!host.hasSound) return;
@@ -298,7 +280,6 @@ export function mountBar(host: BarHost) {
     } else if (e.key === 'ArrowLeft') host.seek(Math.max(0, host.getTime() - 2));
     else if (e.key === 'ArrowRight') host.seek(Math.min(host.duration, host.getTime() + 2));
     else if (e.key === 'e' || e.key === 'E') host.setMode(host.getMode() === 'watch' ? 'explore' : 'watch');
-    else if (e.key === 'c' || e.key === 'C') changeKit();
     else if (e.key === 'm' || e.key === 'M') toggleSound();
   });
 
@@ -314,7 +295,6 @@ export function mountBar(host: BarHost) {
   chip.querySelector('button')!.addEventListener('click', () => chipClear?.());
 
   let lastPaused: boolean | null = null;
-  let lastKit = '';
   let lastSound: boolean | null = null;
   return {
     poke,
@@ -354,13 +334,6 @@ export function mountBar(host: BarHost) {
         soundBtn.setAttribute('aria-pressed', String(snd));
         soundBtn.setAttribute('aria-label', snd ? '音（BGMと効果音）を止める' : '音（BGMと効果音）を鳴らす');
         soundBtn.title = snd ? '音（BGMと効果音）：オン（Mキー）' : '音（BGMと効果音）：オフ（Mキー）';
-      }
-      const k = host.getKit();
-      if (k.label !== lastKit) {
-        lastKit = k.label;
-        kitSw.style.background = k.color;
-        kitBtn.title = `SUNのユニフォームの色：${k.label}（押すと${k.next}）`;
-        kitBtn.setAttribute('aria-label', `SUNのユニフォームの色を${k.next}にする（今は${k.label}）`);
       }
       blurBtn.classList.toggle('on', host.getBlur());
       blurBtn.setAttribute('aria-pressed', String(host.getBlur()));

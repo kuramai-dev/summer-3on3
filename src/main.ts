@@ -14,7 +14,7 @@ import { mountCredits } from './ui/credits';
 import { mountCaptions } from './ui/caption';
 import { mountBar, ViewMode } from './ui/bar';
 import { buildUchiwa } from './world/props';
-import { DEFAULT_KIT, KIT_NAMES, KITS, KitName, SUN_PLAYERS } from './play/looks';
+import { SUN_KIT } from './play/looks';
 import { Sfx } from './audio/sfx';
 import { buildSfxEvents } from './audio/events';
 import { BGM, bgmBytes, bgmIsSeparate, bgmStartReal } from './audio/bgm';
@@ -116,27 +116,9 @@ async function start() {
   if (show) show.cast.byName.get('crowd0')?.model.attach(1, buildUchiwa());
   const captions = show ? mountCaptions() : null;
 
-  // 主人公チーム（SUN）の色の組：?kit=yellow|red|white、なければ前回選んだもの（保存できる環境だけ）。
-  // 最初の色を黄に変えたので、保存の名前を変えて、前の選択は一度だけ忘れる
-  const KIT_KEY = 'summer-3on3.kit2';
-  const isKit = (v: string | null): v is KitName => !!v && (KIT_NAMES as string[]).includes(v);
-  let kit: KitName = DEFAULT_KIT;
-  {
-    const p = params.get('kit');
-    let saved: string | null = null;
-    try { saved = localStorage.getItem(KIT_KEY); } catch { /* 保存できない環境 */ }
-    kit = isKit(p) ? p : isKit(saved) ? saved : DEFAULT_KIT;
-  }
-  function setKit(k: KitName, save = true) {
-    kit = k;
-    const K = KITS[k];
-    for (const n of SUN_PLAYERS) cast.byName.get(n)?.model.setKit(K.players[n]);
-    world.scoreBoard.setSunColors(K.card[0], K.card[1]);
-    captions?.setSunColor(K.color);
-    if (save) try { localStorage.setItem(KIT_KEY, k); } catch { /* 保存できない環境 */ }
-  }
-  // 得点板と字幕の色の四角も、最初の色に合わせる
-  setKit(kit, false);
+  // 得点板の SUN のカードと字幕の色の四角を、主人公チーム（SUN）のユニフォームの黄に合わせる
+  world.scoreBoard.setSunColors(SUN_KIT.card[0], SUN_KIT.card[1]);
+  captions?.setSunColor(SUN_KIT.color);
   // ダンクに驚いて飛び立つハト
   const birds = show ? new Birds(show.marks.slam + 0.05) : null;
   if (birds) world.scene.add(birds.group);
@@ -355,6 +337,8 @@ async function start() {
       duck: { from: slamReal, to: kimeReal, level: BGM.duck },
     }))(warp.realAt(show.marks.slam - storyStart), warp.realAt(show.marks.resume - storyStart))
     : null;
+  // ファイルを分けた版は、組み立てている間に BGM も裏で読み始める（始める画面で「音を出して見る」を押したとき、すぐ鳴らせるように）
+  if (sfx && bgmIsSeparate) bgmBytes().catch(() => { /* 音をオンにしたときにもう一度試す */ });
 
   /** 時刻 real の場面（人形・ボール・ゴール・ネット・鳥・木々）を組み立てる。カメラはまだ */
   function updateScene(real: number) {
@@ -448,11 +432,6 @@ async function start() {
     getBlur: () => blurOn,
     setBlur: (on) => { blurOn = on; },
     resetView: () => { if (mode === 'explore') resetView(); },
-    getKit: () => {
-      const next = KIT_NAMES[(KIT_NAMES.indexOf(kit) + 1) % KIT_NAMES.length];
-      return { label: KITS[kit].label, color: KITS[kit].color, next: KITS[next].label };
-    },
-    nextKit: () => setKit(KIT_NAMES[(KIT_NAMES.indexOf(kit) + 1) % KIT_NAMES.length]),
     getSound: () => !!sfx?.enabled,
     setSound: (on) => sfx?.setEnabled(on),
     hasSound: !!sfx,
@@ -484,15 +463,69 @@ async function start() {
     document.body.appendChild(panel);
   }
 
-  // 縦長の画面で鑑賞しているときは、横向きのおすすめを一度だけ出す
-  if (director && aspect < 0.9) {
-    setTimeout(() => bar.toast('横向きにすると、模型を大きく見られます。', 4000), 1600);
+  // 始める画面（下の「始める画面」）を出すか。時刻や一時停止を指定して開いたとき（確認・撮影用）は出さない
+  const useGate = !!director && !!sfx && !['t', 'pause', 'record', 'free'].some((k) => params.has(k));
+  // 縦長の画面で鑑賞しているときは、横向きのおすすめを一度だけ出す（始める画面があるときは、始めてから）
+  const portraitHint = () => {
+    if (director && aspect < 0.9) setTimeout(() => bar.toast('横向きにすると、模型を大きく見られます。', 4000), 1600);
+  };
+  if (!useGate) portraitHint();
+
+  // ---------------------------------------------------------------- 始める画面の背景
+  // 試合が始まる前の瞬間で時間を止め、カメラだけが俯瞰でコートの周りをゆっくり回る（「止まった時間の中を回れる」作品だと、見ただけで伝わるように）
+  /** 始める画面を出している間（t0：出した時刻、leave：押して紙の色へ消えていく途中ならその時刻） */
+  let title: { t0: number; leave: number } | null = null;
+  /** 止める時刻（実際の時間）：チェックの少し前、選手が位置に着いた所 */
+  const TITLE_REAL = 4.0;
+  /** カメラの距離と画角を借りる時刻（本編の始まりの全景） */
+  const TITLE_VIEW_REAL = 1.0;
+  /** 1 秒に回る角度（ラジアン）。約 60 秒で 1 周 */
+  const TITLE_SPIN = (Math.PI * 2) / 60;
+  function renderTitle(nowMs: number) {
+    const real = TITLE_REAL;
+    const t = updateScene(real);
+    show!.ball.positionAt(t, focusPt);
+    // 画面の縦横に合った距離と画角は、本編の始まりの演出カメラ（全景）から借りる
+    director!.apply(TITLE_VIEW_REAL, camera, post, focusPt, aspect);
+    const T0 = _v.copy(director!.target);
+    const d0 = camera.position.distanceTo(T0);
+    const az0 = Math.atan2(camera.position.x - T0.x, camera.position.z - T0.z);
+    const el0 = Math.asin((camera.position.y - T0.y) / d0);
+    const az = az0 - ((nowMs - title!.t0) / 1000) * TITLE_SPIN;
+    const el = Math.max(el0, 0.72);
+    const dist = d0 * 1.12;
+    camera.position.set(T0.x + Math.sin(az) * Math.cos(el) * dist, T0.y + Math.sin(el) * dist, T0.z + Math.cos(az) * Math.cos(el) * dist);
+    camera.lookAt(T0);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    post.flash = 0;
+    post.focusY = 0.5;
+    // 押した後は、紙の色へ消えていく（その後、本編が紙の色からいつも通り始まる）
+    post.fade = title!.leave ? clamp((nowMs - title!.leave) / 350, 0, 1) : 0;
+    pipeline.render(world.scene, camera, post, real);
   }
 
   /** 紹介動画の撮影中は、ふだんの描画を止める */
   let recording = false;
   function frame(now: number) {
     if (recording) { last = now; requestAnimationFrame(frame); return; }
+    if (title) {
+      last = now;
+      renderTitle(now);
+      if (title.leave && now - title.leave >= 350) {
+        // 紙の色になったら、本編を最初から始める
+        title = null;
+        time = 0;
+        paused = false;
+        last = performance.now();
+        const barEl = document.getElementById('bar');
+        if (barEl) barEl.style.visibility = '';
+        portraitHint();
+      }
+      countFps(now);
+      requestAnimationFrame(frame);
+      return;
+    }
     const rawDt = (now - last) / 1000;
     const dt = Math.min(0.1, rawDt);
     last = now;
@@ -523,8 +556,44 @@ async function start() {
     loading.style.opacity = '0';
     setTimeout(() => loading.remove(), 900);
   }
-  // ファイルを分けた版は、見始めて少ししてから BGM を裏で読んでおく（最初の表示を遅らせないように）
-  if (sfx && bgmIsSeparate) setTimeout(() => { bgmBytes().catch(() => { /* 音をオンにしたときにもう一度試す */ }); }, 3000);
+
+  // 始める画面：BGM込みの作品なので、最初に「音を出して見る／音なしで見る」を選んでもらう。
+  // ブラウザは、一度も押していないページでは音を出せないため、この1回の操作で音を出せるようにする。
+  // 時刻や一時停止を指定して開いたとき（確認・撮影用）は出さない
+  if (useGate) {
+    paused = true;
+    time = 0;
+    title = { t0: performance.now(), leave: 0 };
+    captions?.hide();
+    const barEl = document.getElementById('bar');
+    if (barEl) barEl.style.visibility = 'hidden';
+    const gate = document.createElement('div');
+    gate.id = 'gate';
+    gate.setAttribute('role', 'dialog');
+    gate.setAttribute('aria-label', '始め方を選ぶ');
+    gate.innerHTML = `
+      <div class="g">
+        <div class="g-title">夏の3on3</div>
+        <div class="g-sub">ミニチュアジオラマ</div>
+        <button type="button" class="g-play">🔊 音を出して見る</button>
+        <button type="button" class="g-mute">音なしで見る</button>
+      </div>`;
+    document.body.appendChild(gate);
+    const go = (withSound: boolean) => {
+      if (!title || title.leave) return;
+      // 音のオンは、押した操作の中で呼ぶ（そうしないとブラウザが音を出させない）
+      if (withSound) sfx!.setEnabled(true);
+      // 背景が紙の色へ消えてから、本編を最初から始める（frame の中）
+      title.leave = performance.now();
+      gate.style.opacity = '0';
+      gate.style.pointerEvents = 'none';
+      setTimeout(() => gate.remove(), 800);
+    };
+    const playBtn = gate.querySelector('.g-play') as HTMLButtonElement;
+    playBtn.addEventListener('click', () => go(true));
+    (gate.querySelector('.g-mute') as HTMLButtonElement).addEventListener('click', () => go(false));
+    playBtn.focus({ preventScroll: true });
+  }
 
   // ================================================================ 検証用
   /** いくつもの時刻を並べた1枚の絵（連続コマ）を重ねて表示 */
@@ -804,9 +873,6 @@ async function start() {
     setMode,
     setFollow,
     resetView,
-    /** 主人公チームの色の組（'red' | 'yellow'） */
-    kit: () => kit,
-    setKit: (k: KitName) => setKit(k, false),
     /** 効果音：一覧（実際の時刻・名前）、1 つ鳴らす、音ごとの大きさ */
     sfxEvents: () => sfx?.eventList.map((e) => [+e.real.toFixed(2), e.name, +e.gain.toFixed(2), +e.rate.toFixed(2)]),
     sfxPlay: (name: SfxName) => sfx?.play({ real: 0, name, gain: 1, rate: 1, wet: 0.15 }),

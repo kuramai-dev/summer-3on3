@@ -282,7 +282,7 @@ export async function synthAll(): Promise<Map<SfxName, AudioBuffer>> {
       thump(c, o, 0, 140, 90, 0.05, 0.4, 0.02);
     })],
     // 外れたシュートのリング：金属の響き ＋ 板の「コン」（rimBase）に、ボールが当たる「パシッ」と
-    //   ボールの中の空気の「コーン」を足す。こだまは付けない（2026-12-07 に5つの案を聞き比べて決めた）
+    //   ボールの中の空気の「コーン」を足す。こだまは付けない
     ['rim', render(1.6, 1, (c, o) => {
       rimBase(c, o);
       rubberSnap(c, o, 0, 0.3, 54);
